@@ -1,0 +1,836 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>OH 卡牌工具</title>
+  <style>
+    /* ===== 变量 ===== */
+    :root {
+      --accent:       #c8a96e;
+      --accent-h:     #e0c080;
+      --bg:           #0d0b14;
+      --surface:      #15111e;
+      --surface2:     #1c1728;
+      --border:       rgba(200,169,110,.22);
+      --border-h:     rgba(200,169,110,.55);
+      --text:         #e0d8cc;
+      --text-dim:     #7a7068;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'Microsoft YaHei','PingFang SC','Segoe UI',sans-serif;
+      min-height: 100vh;
+    }
+
+    /* ===== 通用按钮 ===== */
+    .btn {
+      display: inline-flex; align-items: center; gap: 5px;
+      padding: 7px 18px;
+      border: 1.5px solid var(--accent);
+      border-radius: 6px;
+      background: var(--accent); color: #1a1408;
+      font-size: .85rem; font-weight: 700;
+      cursor: pointer; transition: all .18s;
+      font-family: inherit; white-space: nowrap;
+    }
+    .btn:hover { background: var(--accent-h); border-color: var(--accent-h); }
+    .btn-ghost { background: transparent; color: var(--accent); }
+    .btn-ghost:hover { background: rgba(200,169,110,.1); }
+    .btn-dim {
+      background: transparent; color: var(--text-dim);
+      border-color: rgba(255,255,255,.1);
+    }
+    .btn-dim:hover { color: var(--accent); border-color: var(--accent); }
+    .btn-danger { background: transparent; color: #e06060; border-color: rgba(224,96,96,.3); }
+    .btn-danger:hover { background: rgba(224,96,96,.1); border-color: #e06060; }
+    .btn-sm { padding: 4px 12px; font-size: .78rem; }
+
+    /* =============================================
+       首页
+    ============================================= */
+    #home-view {
+      min-height: 100vh;
+      display: flex; flex-direction: column; align-items: center;
+      padding: 48px 32px 64px;
+      gap: 40px;
+    }
+    .home-header { text-align: center; }
+    .home-header h1 {
+      font-size: 3.6rem; color: var(--accent);
+      letter-spacing: 10px; font-weight: 200;
+    }
+    .home-header p { color: var(--text-dim); margin-top: 10px; letter-spacing: 3px; font-size: .92rem; }
+
+    /* 种类网格 */
+    #category-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+      gap: 18px;
+      width: 100%; max-width: 1200px;
+    }
+
+    /* 单个种类卡片 */
+    .cat-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      overflow: hidden;
+      transition: border-color .2s, box-shadow .2s;
+      display: flex; flex-direction: column;
+    }
+    .cat-card:hover {
+      border-color: var(--border-h);
+      box-shadow: 0 4px 24px rgba(0,0,0,.4);
+    }
+
+    /* 点击进入区域 */
+    .cat-entry {
+      padding: 28px 24px 18px;
+      cursor: pointer;
+      flex: 1;
+      position: relative;
+    }
+    .cat-entry:hover .cat-enter-hint { opacity: 1; }
+
+    .cat-name-wrap { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+    .cat-name {
+      font-size: 1.3rem; color: var(--accent);
+      font-weight: 400; letter-spacing: 1px;
+    }
+    .cat-name-input {
+      font-size: 1.2rem; background: var(--surface2);
+      border: 1px solid var(--accent); border-radius: 5px;
+      color: var(--accent); padding: 2px 8px;
+      font-family: inherit; outline: none; flex: 1;
+    }
+    .cat-count { font-size: .82rem; color: var(--text-dim); }
+    .cat-enter-hint {
+      position: absolute; top: 18px; right: 18px;
+      font-size: .78rem; color: var(--text-dim);
+      opacity: 0; transition: opacity .18s;
+    }
+
+    /* 操作行 */
+    .cat-actions {
+      display: flex; align-items: center; gap: 8px;
+      padding: 12px 16px;
+      border-top: 1px solid var(--border);
+      background: rgba(0,0,0,.15);
+      flex-wrap: wrap;
+    }
+
+    /* 上传区进度小条（首页） */
+    .cat-upload-progress {
+      display: none;
+      padding: 6px 16px 10px;
+      background: rgba(0,0,0,.2);
+    }
+    .cup-track { height: 3px; background: rgba(200,169,110,.15); border-radius: 2px; overflow: hidden; }
+    .cup-fill { height: 100%; background: var(--accent); border-radius: 2px; transition: width .2s; width: 0%; }
+    .cup-label { font-size: .72rem; color: var(--text-dim); margin-top: 5px; }
+
+    /* 添加种类按钮 */
+    .home-add-btn {
+      display: flex; align-items: center; justify-content: center;
+      gap: 8px;
+      width: 100%; max-width: 1200px;
+      padding: 18px;
+      border: 1.5px dashed var(--border);
+      border-radius: 12px;
+      background: transparent; color: var(--text-dim);
+      font-size: .9rem; cursor: pointer; font-family: inherit;
+      transition: all .2s;
+    }
+    .home-add-btn:hover { border-color: var(--accent); color: var(--accent); background: rgba(200,169,110,.04); }
+
+    /* =============================================
+       卡片视图
+    ============================================= */
+    #app-view { display: none; }
+
+    #toolbar {
+      position: sticky; top: 0; z-index: 200;
+      display: flex; align-items: center; gap: 8px;
+      padding: 9px 16px;
+      background: rgba(13,11,20,.93);
+      backdrop-filter: blur(12px);
+      border-bottom: 1px solid var(--border);
+    }
+    #toolbar-cat-name {
+      font-size: 1rem; color: var(--accent);
+      letter-spacing: 2px; font-weight: 400;
+    }
+    #toolbar-info { font-size: .78rem; color: var(--text-dim); margin-right: auto; }
+
+    #add-more-label {
+      display: inline-flex; align-items: center; gap: 5px;
+      padding: 7px 16px;
+      border: 1.5px solid var(--border); border-radius: 6px;
+      color: var(--text-dim); font-size: .82rem; cursor: pointer;
+      transition: all .2s; font-family: inherit;
+    }
+    #add-more-label:hover { border-color: var(--accent); color: var(--accent); }
+    #add-more-input { display: none; }
+
+    /* 卡片网格 */
+    #card-grid {
+      display: grid;
+      grid-template-columns: repeat(11, 1fr);
+      gap: 6px;
+      padding: 14px 16px;
+    }
+
+    /* 单张卡片 */
+    .card-wrap {
+      position: relative;
+      aspect-ratio: 3/4;
+      perspective: 900px;
+    }
+    .card-inner {
+      width: 100%; height: 100%; position: relative;
+      transform-style: preserve-3d;
+      transition: transform .65s cubic-bezier(.4,0,.2,1);
+      border-radius: 6px;
+    }
+    .card-wrap.flipped .card-inner { transform: rotateY(180deg); }
+    .card-face {
+      position: absolute; inset: 0;
+      border-radius: 6px; overflow: hidden;
+      backface-visibility: hidden; -webkit-backface-visibility: hidden;
+    }
+    .card-back {
+      background: #110d1c;
+      border: 1px solid rgba(200,169,110,.18);
+      display: flex; align-items: center; justify-content: center;
+    }
+    .card-back svg { width: 88%; height: 88%; }
+    .card-front {
+      transform: rotateY(180deg);
+      background: #1a1625;
+      border: 1px solid rgba(200,169,110,.3);
+    }
+    .card-front img { width: 100%; height: 100%; object-fit: cover; display: block; }
+
+    /* 悬停按钮 */
+    .card-btn {
+      position: absolute; bottom: 5px; left: 50%;
+      transform: translateX(-50%);
+      padding: 3px 10px;
+      background: rgba(200,169,110,.92); color: #1a1408;
+      border: none; border-radius: 4px;
+      font-size: .68rem; font-weight: 700;
+      cursor: pointer; z-index: 20;
+      opacity: 0; pointer-events: none;
+      transition: opacity .16s;
+      font-family: inherit; letter-spacing: 1px; white-space: nowrap;
+    }
+    .card-btn:hover { background: var(--accent-h); }
+    .card-wrap:not(.flipped):hover .flip-btn   { opacity:1; pointer-events:auto; }
+    .card-wrap.flipped:hover      .enlarge-btn { opacity:1; pointer-events:auto; }
+    .card-wrap.flipped:hover      .rotate-btn  { opacity:1; pointer-events:auto; }
+
+    /* 旋转按钮位于放大按钮上方 */
+    .rotate-btn { bottom: 28px; }
+
+    /* 图片旋转状态 */
+    .card-front img { transition: transform .5s ease; }
+    .card-wrap.rotated .card-front img { transform: rotate(180deg); }
+
+    /* 放大弹窗 */
+    #modal {
+      display: none; position: fixed; inset: 0;
+      background: rgba(0,0,0,.88); z-index: 1000;
+      align-items: center; justify-content: center; padding: 24px;
+    }
+    #modal.open { display: flex; }
+    #modal-body {
+      position: relative;
+      display: flex; flex-direction: column; align-items: center; gap: 14px;
+      max-width: 80vw; max-height: 90vh;
+    }
+    #modal-img {
+      max-width: 100%; max-height: 82vh;
+      border-radius: 10px;
+      box-shadow: 0 24px 64px rgba(0,0,0,.7), 0 0 0 1px rgba(200,169,110,.2);
+      display: block;
+    }
+
+    /* 分页 */
+    #pagination {
+      display: flex; align-items: center; justify-content: center;
+      gap: 6px; padding: 16px 20px 28px; flex-wrap: wrap;
+    }
+    .pg-btn {
+      min-width: 34px; height: 34px; padding: 0 10px;
+      border-radius: 5px; border: 1px solid var(--border);
+      background: transparent; color: var(--text-dim);
+      cursor: pointer; font-size: .85rem; font-family: inherit;
+      transition: all .18s;
+    }
+    .pg-btn:hover:not(:disabled) { border-color: var(--accent); color: var(--accent); }
+    .pg-btn:disabled { opacity: .3; cursor: default; }
+    .pg-btn.pg-active { background: var(--accent); border-color: var(--accent); color: #1a1408; font-weight: 700; }
+    .pg-ellipsis { color: var(--text-dim); font-size: .85rem; padding: 0 4px; }
+
+    /* 空状态 */
+    .empty-state {
+      grid-column: 1 / -1;
+      text-align: center; padding: 80px 20px;
+      color: var(--text-dim);
+    }
+    .empty-state h3 { font-size: 1.1rem; color: var(--text-dim); font-weight: 400; margin-bottom: 10px; }
+    .empty-state p  { font-size: .85rem; }
+  </style>
+</head>
+<body>
+
+<!-- ============================================
+     首页
+============================================= -->
+<div id="home-view">
+  <div class="home-header">
+    <h1>OH</h1>
+    <p>灵魂投射卡 · 随机探索</p>
+  </div>
+  <div id="category-grid"></div>
+  <button class="home-add-btn" onclick="addCategory()">＋ 添加种类</button>
+</div>
+
+<!-- ============================================
+     卡片视图
+============================================= -->
+<div id="app-view">
+  <div id="toolbar">
+    <button class="btn btn-ghost btn-sm" onclick="goHome()">← 返回首页</button>
+    <span style="color:var(--border);font-size:1.2rem;margin:0 4px">|</span>
+    <span id="toolbar-cat-name"></span>
+    <span id="toolbar-info"></span>
+    <label id="add-more-label">
+      ＋ 添加图片
+      <input type="file" multiple accept="image/*" id="add-more-input">
+    </label>
+    <button class="btn btn-ghost btn-sm" onclick="doShuffle()">⇄ 洗牌</button>
+    <button class="btn btn-ghost btn-sm" onclick="flipAllBack()">↺ 全部翻回</button>
+    <button class="btn btn-danger btn-sm" onclick="confirmClearCategory()">✕ 清空本类</button>
+  </div>
+  <div id="card-grid"></div>
+  <div id="pagination"></div>
+</div>
+
+<!-- ============================================
+     放大弹窗
+============================================= -->
+<div id="modal">
+  <div id="modal-body">
+    <img id="modal-img" src="" alt="OH卡">
+    <button class="btn btn-sm" onclick="closeModal()">缩小 ✕</button>
+  </div>
+</div>
+
+<script>
+/* ================================================
+   IndexedDB
+================================================ */
+const DB_NAME  = 'OHCardsDB_v3';
+const DB_VER   = 1;
+let   db       = null;
+
+function openDB() {
+  return new Promise((res, rej) => {
+    const req = indexedDB.open(DB_NAME, DB_VER);
+    req.onupgradeneeded = e => {
+      const d = e.target.result;
+      if (!d.objectStoreNames.contains('categories')) {
+        d.createObjectStore('categories', { keyPath: 'id', autoIncrement: true });
+      }
+      if (!d.objectStoreNames.contains('cards')) {
+        const cs = d.createObjectStore('cards', { keyPath: 'id', autoIncrement: true });
+        cs.createIndex('byCat', 'categoryId', { unique: false });
+      }
+      if (!d.objectStoreNames.contains('meta')) {
+        d.createObjectStore('meta');
+      }
+    };
+    req.onsuccess = e => { db = e.target.result; res(); };
+    req.onerror   = e => rej(e);
+  });
+}
+
+function idbRun(storeName, mode, fn) {
+  return new Promise((res, rej) => {
+    const tx   = db.transaction(storeName, mode);
+    const store = tx.objectStore(storeName);
+    const req  = fn(store);
+    if (req && req.onsuccess !== undefined) {
+      req.onsuccess = e => res(e.target.result);
+      req.onerror   = e => rej(e);
+    } else {
+      tx.oncomplete = () => res();
+      tx.onerror    = e  => rej(e);
+    }
+  });
+}
+
+const Cat = {
+  all:    () => idbRun('categories','readonly',  s => s.getAll()),
+  add:    (name) => idbRun('categories','readwrite', s => s.add({ name })),
+  update: (rec)  => idbRun('categories','readwrite', s => s.put(rec)),
+  del:    (id)   => idbRun('categories','readwrite', s => s.delete(id)),
+};
+
+const Cards = {
+  allByCat: (catId) => new Promise((res, rej) => {
+    const tx    = db.transaction('cards','readonly');
+    const idx   = tx.objectStore('cards').index('byCat');
+    const req   = idx.getAll(catId);
+    req.onsuccess = e => res(e.target.result);
+    req.onerror   = e => rej(e);
+  }),
+  add: (catId, blob, name) => idbRun('cards','readwrite', s => s.add({ categoryId: catId, blob, name })),
+  clearByCat: (catId) => new Promise((res, rej) => {
+    const tx    = db.transaction('cards','readwrite');
+    const idx   = tx.objectStore('cards').index('byCat');
+    const req   = idx.getAllKeys(catId);
+    req.onsuccess = e => {
+      const keys = e.target.result;
+      keys.forEach(k => tx.objectStore('cards').delete(k));
+      tx.oncomplete = res; tx.onerror = rej;
+    };
+    req.onerror = e => rej(e);
+  }),
+  countByCat: (catId) => new Promise((res, rej) => {
+    const tx  = db.transaction('cards','readonly');
+    const req = tx.objectStore('cards').index('byCat').count(catId);
+    req.onsuccess = e => res(e.target.result);
+    req.onerror   = e => rej(e);
+  }),
+};
+
+const Meta = {
+  get: (key) => idbRun('meta','readonly',  s => s.get(key)),
+  set: (key, val) => idbRun('meta','readwrite', s => s.put(val, key)),
+};
+
+/* ================================================
+   首页状态
+================================================ */
+let categories = [];   // [{id, name}]
+
+async function loadHome() {
+  categories = await Cat.all();
+  if (categories.length === 0) {
+    // 默认四种类
+    const defaults = ['经典文字卡','经典图片卡','儿童卡','人物卡'];
+    for (const name of defaults) {
+      const id = await Cat.add(name);
+      categories.push({ id, name });
+    }
+  }
+  await renderHome();
+}
+
+async function renderHome() {
+  const grid = document.getElementById('category-grid');
+  grid.innerHTML = '';
+
+  // 并行获取各种类数量
+  const counts = await Promise.all(categories.map(c => Cards.countByCat(c.id)));
+
+  categories.forEach((cat, idx) => {
+    const count = counts[idx];
+    const card  = document.createElement('div');
+    card.className  = 'cat-card';
+    card.dataset.id = cat.id;
+    card.innerHTML  = `
+      <div class="cat-entry" data-enter="${cat.id}">
+        <div class="cat-name-wrap">
+          <span class="cat-name">${escHtml(cat.name)}</span>
+        </div>
+        <div class="cat-count">${count} 张卡牌</div>
+        <span class="cat-enter-hint">点击进入 →</span>
+      </div>
+      <div class="cat-upload-progress" id="cup-${cat.id}">
+        <div class="cup-track"><div class="cup-fill" id="cup-fill-${cat.id}"></div></div>
+        <div class="cup-label" id="cup-label-${cat.id}"></div>
+      </div>
+      <div class="cat-actions">
+        <button class="btn btn-sm" data-upload="${cat.id}">＋ 上传图片</button>
+        <button class="btn btn-dim btn-sm" data-rename="${cat.id}">✎ 改名</button>
+        <button class="btn btn-danger btn-sm" data-delete="${cat.id}">✕ 删除</button>
+      </div>
+    `;
+    grid.appendChild(card);
+  });
+
+  // 事件代理
+  grid.onclick = async e => {
+    const enter  = e.target.closest('[data-enter]');
+    const upload = e.target.closest('[data-upload]');
+    const rename = e.target.closest('[data-rename]');
+    const del    = e.target.closest('[data-delete]');
+
+    if (enter && !e.target.closest('[data-upload],[data-rename],[data-delete]')) {
+      enterCategory(parseInt(enter.dataset.enter));
+    }
+    if (upload) homeUpload(parseInt(upload.dataset.upload));
+    if (rename) startRename(parseInt(rename.dataset.rename));
+    if (del)    deleteCategory(parseInt(del.dataset.delete));
+  };
+}
+
+/* ===== 添加种类 ===== */
+async function addCategory() {
+  const name = prompt('请输入种类名称：', '新种类');
+  if (!name || !name.trim()) return;
+  const id = await Cat.add(name.trim());
+  categories.push({ id, name: name.trim() });
+  await renderHome();
+}
+
+/* ===== 改名（内联编辑） ===== */
+async function startRename(catId) {
+  const cat  = categories.find(c => c.id === catId);
+  if (!cat) return;
+  const card = document.querySelector(`.cat-card[data-id="${catId}"]`);
+  const wrap = card.querySelector('.cat-name-wrap');
+  const nameSpan = wrap.querySelector('.cat-name');
+
+  const input = document.createElement('input');
+  input.className = 'cat-name-input';
+  input.value     = cat.name;
+  wrap.replaceChild(input, nameSpan);
+  input.focus(); input.select();
+
+  const save = async () => {
+    const val = input.value.trim();
+    if (val && val !== cat.name) {
+      cat.name = val;
+      await Cat.update({ id: cat.id, name: val });
+    }
+    wrap.innerHTML = `<span class="cat-name">${escHtml(cat.name)}</span>`;
+  };
+  input.onblur   = save;
+  input.onkeydown = e => {
+    if (e.key === 'Enter')  { e.preventDefault(); input.blur(); }
+    if (e.key === 'Escape') { input.value = cat.name; input.blur(); }
+  };
+}
+
+/* ===== 删除种类 ===== */
+async function deleteCategory(catId) {
+  const cat   = categories.find(c => c.id === catId);
+  const count = await Cards.countByCat(catId);
+  const msg   = count > 0
+    ? `确认删除「${cat.name}」及其 ${count} 张卡牌？此操作不可恢复。`
+    : `确认删除种类「${cat.name}」？`;
+  if (!confirm(msg)) return;
+  await Cards.clearByCat(catId);
+  await Cat.del(catId);
+  await Meta.set(`order_${catId}`, []);
+  categories = categories.filter(c => c.id !== catId);
+  await renderHome();
+}
+
+/* ===== 首页上传 ===== */
+async function homeUpload(catId) {
+  const input = document.createElement('input');
+  input.type = 'file'; input.multiple = true; input.accept = 'image/*';
+  input.onchange = async () => {
+    const imgs = Array.from(input.files).filter(f => f.type.startsWith('image/'));
+    if (!imgs.length) return;
+
+    const prog  = document.getElementById(`cup-${catId}`);
+    const fill  = document.getElementById(`cup-fill-${catId}`);
+    const label = document.getElementById(`cup-label-${catId}`);
+    prog.style.display = 'block';
+
+    for (let i = 0; i < imgs.length; i++) {
+      const f   = imgs[i];
+      const pct = Math.round(((i+1)/imgs.length)*100);
+      fill.style.width    = pct + '%';
+      label.textContent   = `${i+1}/${imgs.length} ${f.name}`;
+      await new Promise(r => setTimeout(r, 0));
+      await Cards.add(catId, f, f.name);
+    }
+
+    prog.style.display = 'none';
+    fill.style.width   = '0%';
+    // 刷新数量显示
+    const count = await Cards.countByCat(catId);
+    const card  = document.querySelector(`.cat-card[data-id="${catId}"]`);
+    if (card) card.querySelector('.cat-count').textContent = `${count} 张卡牌`;
+  };
+  input.click();
+}
+
+/* ================================================
+   导航
+================================================ */
+let currentCatId   = null;
+let currentCatName = '';
+
+async function enterCategory(catId) {
+  const cat = categories.find(c => c.id === catId);
+  currentCatId   = catId;
+  currentCatName = cat.name;
+
+  document.getElementById('home-view').style.display = 'none';
+  document.getElementById('app-view').style.display  = 'block';
+  document.getElementById('toolbar-cat-name').textContent = cat.name;
+
+  await loadCards(catId);
+}
+
+async function goHome() {
+  // 释放 object URLs
+  cardList.forEach(c => URL.revokeObjectURL(c.url));
+  cardList = []; order = []; currentPage = 1;
+  document.getElementById('app-view').style.display  = 'none';
+  document.getElementById('home-view').style.display = 'flex';
+  await renderHome();
+}
+
+/* ================================================
+   卡片视图
+================================================ */
+let cardList    = [];  // {id, name, url}
+let order       = [];  // 洗牌后的索引
+let currentPage = 1;
+const PER_PAGE  = 88;
+
+async function loadCards(catId) {
+  const rows = await Cards.allByCat(catId);
+  cardList   = rows.map(r => ({ id: r.id, name: r.name, url: URL.createObjectURL(r.blob) }));
+
+  const saved = await Meta.get(`order_${catId}`);
+  if (saved && saved.length === cardList.length) {
+    order = saved;
+  } else {
+    order = shuffleArr([...Array(cardList.length).keys()]);
+    await Meta.set(`order_${catId}`, order);
+  }
+  currentPage = 1;
+  render();
+}
+
+function shuffleArr(arr) {
+  for (let i = arr.length-1; i > 0; i--) {
+    const j = Math.floor(Math.random()*(i+1));
+    [arr[i],arr[j]] = [arr[j],arr[i]];
+  }
+  return arr;
+}
+
+async function doShuffle() {
+  order = shuffleArr([...Array(cardList.length).keys()]);
+  await Meta.set(`order_${currentCatId}`, order);
+  currentPage = 1; render();
+}
+
+function render() { renderGrid(); renderPagination(); renderToolbarInfo(); }
+
+function renderToolbarInfo() {
+  const pages = Math.ceil(cardList.length / PER_PAGE);
+  document.getElementById('toolbar-info').textContent =
+    `共 ${cardList.length} 张 · 第 ${currentPage}/${Math.max(1,pages)} 页`;
+}
+
+function renderGrid() {
+  const grid  = document.getElementById('card-grid');
+  grid.innerHTML = '';
+  grid.onclick   = null;
+
+  if (cardList.length === 0) {
+    grid.innerHTML = `
+      <div class="empty-state">
+        <h3>这个种类还没有卡牌</h3>
+        <p>点击工具栏「＋ 添加图片」上传图片</p>
+      </div>`;
+    return;
+  }
+
+  const start = (currentPage-1)*PER_PAGE;
+  const slice = order.slice(start, start+PER_PAGE);
+
+  slice.forEach((ci) => {
+    const card = cardList[ci];
+    const wrap = document.createElement('div');
+    wrap.className = 'card-wrap';
+    wrap.innerHTML = `
+      <div class="card-inner">
+        <div class="card-face card-back">${BACK_SVG}</div>
+        <div class="card-face card-front">
+          <img src="${card.url}" alt="${escAttr(card.name)}" loading="lazy">
+        </div>
+      </div>
+      <button class="card-btn flip-btn"    data-action="flip">翻牌</button>
+      <button class="card-btn enlarge-btn" data-action="enlarge" data-url="${escAttr(card.url)}">放大</button>
+      <button class="card-btn rotate-btn"  data-action="rotate">旋转</button>
+    `;
+    grid.appendChild(wrap);
+  });
+
+  grid.onclick = e => {
+    const btn  = e.target.closest('.card-btn');
+    if (!btn) return;
+    e.stopPropagation();
+    const wrap = btn.closest('.card-wrap');
+    if (btn.dataset.action === 'flip')    wrap.classList.toggle('flipped');
+    if (btn.dataset.action === 'enlarge') openModal(btn.dataset.url);
+    if (btn.dataset.action === 'rotate')  wrap.classList.toggle('rotated');
+  };
+}
+
+function flipAllBack() {
+  document.querySelectorAll('.card-wrap.flipped').forEach(el => el.classList.remove('flipped'));
+}
+
+/* ===== 在卡片视图中追加上传 ===== */
+document.getElementById('add-more-input').onchange = async function () {
+  const imgs = Array.from(this.files).filter(f => f.type.startsWith('image/'));
+  for (const f of imgs) {
+    const id  = await Cards.add(currentCatId, f, f.name);
+    cardList.push({ id, name: f.name, url: URL.createObjectURL(f) });
+  }
+  order = shuffleArr([...Array(cardList.length).keys()]);
+  await Meta.set(`order_${currentCatId}`, order);
+  currentPage = 1; render();
+  this.value = '';
+};
+
+/* ===== 清空本类卡牌 ===== */
+async function confirmClearCategory() {
+  if (!confirm(`确认清空「${currentCatName}」的所有卡牌？此操作不可恢复。`)) return;
+  cardList.forEach(c => URL.revokeObjectURL(c.url));
+  cardList = []; order = [];
+  await Cards.clearByCat(currentCatId);
+  await Meta.set(`order_${currentCatId}`, []);
+  currentPage = 1; render();
+}
+
+/* ================================================
+   放大弹窗
+================================================ */
+function openModal(url) {
+  document.getElementById('modal-img').src = url;
+  document.getElementById('modal').classList.add('open');
+}
+function closeModal() {
+  document.getElementById('modal').classList.remove('open');
+  document.getElementById('modal-img').src = '';
+}
+document.getElementById('modal').onclick = e => { if (e.target === document.getElementById('modal')) closeModal(); };
+document.addEventListener('keydown', e => { if (e.key==='Escape') closeModal(); });
+
+/* ================================================
+   分页
+================================================ */
+function renderPagination() {
+  const total  = cardList.length;
+  const pages  = Math.ceil(total/PER_PAGE);
+  const pg     = document.getElementById('pagination');
+  pg.innerHTML = '';
+  if (pages <= 1) return;
+
+  const addBtn = (label, target, active=false, disabled=false) => {
+    const b = document.createElement('button');
+    b.className   = 'pg-btn' + (active?' pg-active':'');
+    b.textContent = label;
+    b.disabled    = disabled;
+    b.onclick     = () => goPage(target);
+    pg.appendChild(b);
+  };
+  const addDot = () => {
+    const s = document.createElement('span');
+    s.className = 'pg-ellipsis'; s.textContent = '…'; pg.appendChild(s);
+  };
+
+  addBtn('«', 1,    false, currentPage===1);
+  addBtn('‹', currentPage-1, false, currentPage===1);
+
+  const nums = [...new Set([1,pages,currentPage,currentPage-1,currentPage+1,currentPage-2,currentPage+2]
+    .filter(p=>p>=1&&p<=pages))].sort((a,b)=>a-b);
+  let prev = 0;
+  for (const p of nums) {
+    if (p-prev>1) addDot();
+    addBtn(p, p, p===currentPage);
+    prev = p;
+  }
+
+  addBtn('›', currentPage+1, false, currentPage===pages);
+  addBtn('»', pages,         false, currentPage===pages);
+}
+
+function goPage(target) {
+  const pages = Math.ceil(cardList.length/PER_PAGE);
+  target = Math.max(1, Math.min(pages, target));
+  if (target===currentPage) return;
+  currentPage = target; render();
+  window.scrollTo({top:0,behavior:'smooth'});
+}
+
+/* ================================================
+   工具函数
+================================================ */
+function escHtml(s) {
+  return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+}
+function escAttr(s) {
+  return s.replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/'/g,'&#39;').replace(/</g,'&lt;');
+}
+
+/* ================================================
+   卡背 SVG（曼陀罗风格）
+================================================ */
+const BACK_SVG = (function(){
+  const lines = Array.from({length:12},(_,i)=>{
+    const a=i*30*Math.PI/180;
+    return `<line x1="${(Math.cos(a)*18).toFixed(1)}" y1="${(Math.sin(a)*18).toFixed(1)}"
+                  x2="${(Math.cos(a)*62).toFixed(1)}" y2="${(Math.sin(a)*62).toFixed(1)}"
+                  stroke="#c8a96e" stroke-width="0.5" opacity="0.2"/>`;
+  }).join('');
+  const petals = Array.from({length:8},(_,i)=>{
+    const a=i*45*Math.PI/180;
+    return `<circle cx="${(Math.cos(a)*36).toFixed(1)}" cy="${(Math.sin(a)*36).toFixed(1)}"
+                    r="7" fill="none" stroke="#c8a96e" stroke-width="0.6" opacity="0.36"/>`;
+  }).join('');
+  const dots = Array.from({length:6},(_,i)=>{
+    const a=(i*60+30)*Math.PI/180;
+    return `<circle cx="${(Math.cos(a)*52).toFixed(1)}" cy="${(Math.sin(a)*52).toFixed(1)}"
+                    r="3" fill="#c8a96e" opacity="0.2"/>`;
+  }).join('');
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 150 200">
+  <defs>
+    <radialGradient id="rbg" cx="50%" cy="52%" r="65%">
+      <stop offset="0%" stop-color="#1e1432"/>
+      <stop offset="100%" stop-color="#0b0812"/>
+    </radialGradient>
+  </defs>
+  <rect width="150" height="200" fill="url(#rbg)"/>
+  <rect x="5" y="5" width="140" height="190" rx="4"
+        fill="none" stroke="#c8a96e" stroke-width="0.9" opacity="0.38"/>
+  <rect x="9" y="9" width="132" height="182" rx="3"
+        fill="none" stroke="#c8a96e" stroke-width="0.4" opacity="0.18"/>
+  <g transform="translate(75,102)">
+    <circle r="62" fill="none" stroke="#c8a96e" stroke-width="0.5" opacity="0.16"/>
+    <circle r="52" fill="none" stroke="#c8a96e" stroke-width="0.7" opacity="0.26"/>
+    <circle r="36" fill="none" stroke="#c8a96e" stroke-width="0.7" opacity="0.3"/>
+    <circle r="18" fill="none" stroke="#c8a96e" stroke-width="0.8" opacity="0.36"/>
+    <circle r="5"  fill="#c8a96e" opacity="0.42"/>
+    ${lines}${petals}${dots}
+  </g>
+  <text x="75" y="186" text-anchor="middle" fill="#c8a96e" font-size="10"
+        font-family="serif" letter-spacing="5" opacity="0.42">OH</text>
+</svg>`;
+})();
+
+/* ================================================
+   启动
+================================================ */
+openDB().then(loadHome);
+</script>
+</body>
+</html>
